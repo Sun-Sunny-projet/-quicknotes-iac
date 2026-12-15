@@ -6,4 +6,47 @@
 # 4. Service postgresql demarre et active au boot
 # 5. Creer l'utilisateur {{ db_user }}  (community.postgresql.postgresql_user, en tant que postgres, no_log)
 # 6. Creer la base {{ db_name }}, proprietaire {{ db_user }}   (community.postgresql.postgresql_db, owner, en tant que postgres)
-[]
+- name: Installer PostgreSQL, psycopg2 et acl
+  ansible.builtin.apt:
+    name:
+      - "postgresql-{{ postgresql_version }}"
+      - python3-psycopg2
+      - acl
+    state: present
+    update_cache: true
+    cache_valid_time: 3600
+    lock_timeout: 300
+
+- name: Ecouter sur toutes les interfaces
+  ansible.builtin.lineinfile:
+    path: "/etc/postgresql/{{ postgresql_version }}/main/postgresql.conf"
+    regexp: "^#?listen_addresses"
+    line: "listen_addresses = '*'"
+  notify: Redemarrer PostgreSQL
+
+- name: Autoriser l'application a se connecter
+  ansible.builtin.lineinfile:
+    path: "/etc/postgresql/{{ postgresql_version }}/main/pg_hba.conf"
+    line: "host {{ db_name }} {{ db_user }} {{ postgresql_allowed_network }} scram-sha-256"
+  notify: Redemarrer PostgreSQL
+
+- name: Service PostgreSQL demarre et active au boot
+  ansible.builtin.service:
+    name: postgresql
+    state: started
+    enabled: true
+
+- name: Creer l'utilisateur de la base
+  community.postgresql.postgresql_user:
+    name: "{{ db_user }}"
+    password: "{{ db_password }}"
+  become: true
+  become_user: postgres
+  no_log: true
+
+- name: Creer la base de donnees
+  community.postgresql.postgresql_db:
+    name: "{{ db_name }}"
+    owner: "{{ db_user }}"
+  become: true
+  become_user: postgres

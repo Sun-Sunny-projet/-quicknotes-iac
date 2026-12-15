@@ -5,4 +5,42 @@
 # 4. Lien symbolique dans /etc/nginx/sites-enabled/   (file, state: link) -> notify
 # 5. Verifier la syntaxe : nginx -t   (attention a l'idempotence !)
 # 6. Service nginx demarre et active
-[]
+- name: Installer Nginx
+  ansible.builtin.apt:
+    name: nginx
+    state: present
+    update_cache: true
+    cache_valid_time: 3600
+    lock_timeout: 300
+
+- name: Desactiver le site par defaut
+  ansible.builtin.file:
+    path: /etc/nginx/sites-enabled/default
+    state: absent
+  notify: Recharger Nginx
+
+- name: Deposer la configuration du site QuickNotes
+  ansible.builtin.template:
+    src: quicknotes.conf.j2
+    dest: /etc/nginx/sites-available/quicknotes.conf
+    owner: root
+    group: root
+    mode: "0644"
+  notify: Recharger Nginx
+
+- name: Activer le site
+  ansible.builtin.file:
+    src: /etc/nginx/sites-available/quicknotes.conf
+    dest: /etc/nginx/sites-enabled/quicknotes.conf
+    state: link
+  notify: Recharger Nginx
+
+- name: Verifier la syntaxe de la configuration Nginx
+  ansible.builtin.command: nginx -t
+  changed_when: false
+
+- name: Service Nginx demarre et active au boot
+  ansible.builtin.service:
+    name: nginx
+    state: started
+    enabled: true

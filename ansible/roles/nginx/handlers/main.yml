@@ -1,2 +1,6 @@
 # A COMPLETER : handler "Recharger Nginx"
-[]
+# roles/nginx/handlers/main.yml
+- name: Recharger Nginx
+  ansible.builtin.service:
+    name: nginx
+    state: reloaded
