@@ -45,7 +45,8 @@ def init_db():
 @app.get("/")
 def index():
     return (
-        f"<h1>QuickNotes</h1>"
+        f"<h1>QuickNotess</h1>"
+        f"<h1>Quick</h1>"
         f"<p>Environnement : <b>{APP_ENV}</b> - version {APP_VERSION}</p>"
         f"<p>Servi par : <code>{socket.gethostname()}</code></p>"
         f"<p>API : <code>GET/POST /api/notes</code> - sante : <code>/health</code></p>"
