@@ -44,3 +44,59 @@ data "docker_image" "server" {
 #
 # TODO 3.2 : module "db" : MEMES arguments que web, sauf name "${local.name}-db1", hostname "db1", role "db",
 #   published_port = null, backup_volume = (nom du volume)
+
+resource "docker_volume" "sauvegardes" {
+  name = "vol-${local.name}-sauvegardes"
+}
+
+resource "docker_network" "main" {
+  name = "net-${local.name}"
+
+  ipam_config {
+    subnet  = var.subnet
+    gateway = cidrhost(var.subnet, 1)
+  }
+
+  dynamic "labels" {
+    for_each = local.labels
+    content {
+      label = labels.key
+      value = labels.value
+    }
+  }
+
+  lifecycle {
+    precondition {
+      condition     = contains(["default", var.environment], terraform.workspace)
+      error_message = "Workspace '${terraform.workspace}' different de environment='${var.environment}' : faites terraform workspace select ${var.environment}."
+    }
+  }
+}
+
+
+module "web" {
+  source = "./modules/server"
+
+  name           = "${local.name}-web1"
+  hostname       = "web1"
+  role           = "web"
+  image_id       = data.docker_image.server.id
+  network_name   = docker_network.main.name
+  ssh_public_key = file(pathexpand(var.ssh_public_key_path))
+  published_port = var.web_port
+  labels         = local.labels
+}
+
+module "db" {
+  source = "./modules/server"
+
+  name           = "${local.name}-db1"
+  hostname       = "db1"
+  role           = "db"
+  image_id       = data.docker_image.server.id
+  network_name   = docker_network.main.name
+  ssh_public_key = file(pathexpand(var.ssh_public_key_path))
+  published_port = null
+  backup_volume  = docker_volume.sauvegardes.name
+  labels         = local.labels
+}
